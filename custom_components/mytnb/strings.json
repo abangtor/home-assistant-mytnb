@@ -1,0 +1,59 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect myTNB",
+        "data": {
+          "username": "Username",
+          "password": "Password",
+          "api_key_id": "App API key ID",
+          "core_x_api_key": "Core x-api-key",
+          "identity_x_api_key": "Identity x-api-key",
+          "device_id": "Device ID",
+          "fcm_token": "FCM token",
+          "version_code": "Version code",
+          "app_version": "App version",
+          "device_desc": "Device description",
+          "public_key_xml": "Public key XML"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Failed to connect",
+      "invalid_auth": "Invalid authentication"
+    },
+    "abort": {
+      "already_configured": "This myTNB account is already configured"
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "myTNB options",
+        "data": {
+          "scan_interval_minutes": "Update interval"
+        },
+        "description": "Choose how often Home Assistant should refresh myTNB usage and cost data."
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "current_usage_kwh": {
+        "name": "{account_name} current usage"
+      },
+      "current_cost": {
+        "name": "{account_name} bill so far"
+      },
+      "projected_cost": {
+        "name": "{account_name} projected bill"
+      },
+      "last_bill_amount": {
+        "name": "{account_name} last bill amount"
+      },
+      "last_bill_date": {
+        "name": "{account_name} last bill date"
+      }
+    }
+  }
+}

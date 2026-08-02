@@ -1,0 +1,12 @@
+{
+  "domain": "mytnb",
+  "name": "myTNB",
+  "after_dependencies": [],
+  "codeowners": ["@abangtor"],
+  "config_flow": true,
+  "documentation": "https://github.com/abangtor/home-assistant-mytnb",
+  "iot_class": "cloud_polling",
+  "issue_tracker": "https://github.com/abangtor/home-assistant-mytnb/issues",
+  "requirements": ["cryptography>=42", "requests>=2.31"],
+  "version": "0.1.0"
+}
