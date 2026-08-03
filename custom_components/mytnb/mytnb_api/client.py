@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import logging
+import time
 import uuid
 from collections.abc import Iterable
 from typing import Any
@@ -388,7 +389,14 @@ class MyTNBClient:
 
     def _ensure_login(self) -> None:
         if self.user is None:
-            self.login()
+            for attempt in range(3):
+                try:
+                    self.login()
+                    return
+                except MyTNBAuthenticationError:
+                    if attempt == 2:
+                        raise
+                    time.sleep(1)
 
     def _device_info(self) -> dict[str, Any]:
         return {

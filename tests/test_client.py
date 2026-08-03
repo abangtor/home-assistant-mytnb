@@ -6,6 +6,7 @@ from cryptography.hazmat.primitives.asymmetric import padding, rsa
 from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
 
 from custom_components.mytnb.mytnb_api.client import MyTNBClient, _unwrap_asmx
+from custom_components.mytnb.mytnb_api.exceptions import MyTNBAuthenticationError
 from custom_components.mytnb.mytnb_api.models import Account, Bill, UsageSummary
 from custom_components.mytnb.mytnb_api.security import get_encrypted_request
 
@@ -168,6 +169,28 @@ def test_login_uses_current_nested_v4_request_shape():
         },
         "password": "secret",
     }
+
+
+def test_ensure_login_retries_transient_auth_failure(monkeypatch):
+    class Client(MyTNBClient):
+        def __init__(self):
+            super().__init__(username="user@example.test", password="secret")
+            self.attempts = 0
+
+        def login(self):
+            self.attempts += 1
+            if self.attempts == 1:
+                raise MyTNBAuthenticationError("Sorry, something went wrong. Please try again later.")
+            self.user = {"UserID": "user-id"}
+            return {"status": "success"}
+
+    monkeypatch.setattr("custom_components.mytnb.mytnb_api.client.time.sleep", lambda seconds: None)
+    client = Client()
+
+    client._ensure_login()
+
+    assert client.attempts == 2
+    assert client.user == {"UserID": "user-id"}
 
 
 def test_accounts_request_includes_current_usrinf_v4_and_deviceinf():
