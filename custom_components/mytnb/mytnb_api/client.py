@@ -439,8 +439,28 @@ class MyTNBClient:
                 _find_first(item, ("AccountNumber", "accountNumber", "accountNum", "accNum", "ContractAccount", "AccountNo"))
             )
             or "",
-            name=_to_str(_find_first(item, ("AccountName", "accountName", "accountOwnerName", "ownerName", "accName", "accDesc"))),
-            nickname=_to_str(_find_first(item, ("AccountNickName", "accountNickName", "AccountLabel", "accountLabel"))),
+            name=_to_str(_find_first(item, ("AccountName", "accountName", "accountOwnerName", "ownerName", "accName"))),
+            nickname=_to_str(
+                _find_first(
+                    item,
+                    (
+                        "AccountNickName",
+                        "accountNickName",
+                        "AccountNickname",
+                        "accountNickname",
+                        "NickName",
+                        "nickName",
+                        "nickname",
+                        "AccountLabel",
+                        "accountLabel",
+                        "AccountDescription",
+                        "accountDescription",
+                        "AccountDesc",
+                        "accountDesc",
+                        "accDesc",
+                    ),
+                )
+            ),
             account_type=_to_str(_find_first(item, ("AccountType", "accountType", "AccountTypeId", "accountTypeId"))),
             is_owned=_to_bool_or_none(_find_first(item, ("IsOwnedAccount", "isOwnedAccount", "isOwned"))),
             smart_meter_code=_to_str(_find_first(item, ("SmartMeterCode", "smartMeterCode", "metercode", "MeterCode"))),

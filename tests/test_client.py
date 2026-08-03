@@ -222,6 +222,7 @@ def test_parse_current_account_record_shape():
         {
             "accNum": "123456789012",
             "ownerName": "Owner",
+            "accDesc": "Billing Nickname",
             "accountTypeId": "1",
             "isOwned": True,
             "SmartMeterCode": "SMR",
@@ -230,6 +231,7 @@ def test_parse_current_account_record_shape():
 
     assert account.account_number == "123456789012"
     assert account.name == "Owner"
+    assert account.nickname == "Billing Nickname"
     assert account.account_type == "1"
     assert account.is_owned is True
     assert account.smart_meter_code == "SMR"
