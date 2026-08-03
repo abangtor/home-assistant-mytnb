@@ -75,7 +75,7 @@ class MyTNBOptionsFlowHandler(config_entries.OptionsFlow):
     def __init__(self, config_entry: config_entries.ConfigEntry) -> None:
         """Initialize options flow."""
 
-        self.config_entry = config_entry
+        self._config_entry = config_entry
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> config_entries.FlowResult:
         """Manage polling options."""
@@ -83,7 +83,7 @@ class MyTNBOptionsFlowHandler(config_entries.OptionsFlow):
         if user_input is not None:
             return self.async_create_entry(title="", data=user_input)
 
-        return self.async_show_form(step_id="init", data_schema=_options_schema(self.config_entry.options))
+        return self.async_show_form(step_id="init", data_schema=_options_schema(self._config_entry.options))
 
 
 async def _async_validate_input(hass: HomeAssistant, data: dict[str, Any]) -> None:
