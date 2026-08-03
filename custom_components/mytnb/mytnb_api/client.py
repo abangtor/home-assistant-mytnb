@@ -221,32 +221,11 @@ class MyTNBClient:
             )
             usage = _usage_summary_from_raw(account_number, raw)
 
-        if smart_meter_code and service_name == "GetAccountUsageSmart":
-            regular_raw = self.post_v7_service(
-                "GetAccountUsage",
-                {
-                    "contractAccount": account_number,
-                    "isOwner": self._owned_value(is_owned),
-                    "usrInf": self._user_info(),
-                    "accountType": account_type or "",
-                },
-            )
-            regular_usage = _usage_summary_from_raw(account_number, regular_raw)
-            LOGGER.debug(
-                "GetAccountUsage comparison for smart myTNB account ending %s: fields=%s details=%s response_shape=%s",
-                _account_suffix(account_number),
-                _usage_field_presence(regular_usage),
-                _usage_debug_details(regular_usage.raw),
-                _payload_shape(regular_usage.raw),
-            )
-            usage = _merge_regular_usage_into_smart_usage(usage, regular_usage)
-
         LOGGER.debug(
-            "%s usage parse for myTNB account ending %s: fields=%s details=%s response_shape=%s",
+            "%s usage parse for myTNB account ending %s: fields=%s response_shape=%s",
             service_name,
             _account_suffix(account_number),
             _usage_field_presence(usage),
-            _usage_debug_details(usage.raw),
             _payload_shape(usage.raw),
         )
         if not _has_usage_values(usage):
@@ -587,22 +566,6 @@ def _has_usage_values(usage: UsageSummary) -> bool:
     )
 
 
-def _merge_regular_usage_into_smart_usage(smart_usage: UsageSummary, regular_usage: UsageSummary) -> UsageSummary:
-    if regular_usage.current_usage_kwh is not None:
-        smart_usage.current_usage_kwh = regular_usage.current_usage_kwh
-    if smart_usage.current_cost is None:
-        smart_usage.current_cost = regular_usage.current_cost
-    if smart_usage.projected_cost is None:
-        smart_usage.projected_cost = regular_usage.projected_cost
-    if smart_usage.cycle_start_date is None:
-        smart_usage.cycle_start_date = regular_usage.cycle_start_date
-    if smart_usage.cycle_end_date is None:
-        smart_usage.cycle_end_date = regular_usage.cycle_end_date
-    if smart_usage.unit is None:
-        smart_usage.unit = regular_usage.unit
-    return smart_usage
-
-
 def _usage_field_presence(usage: UsageSummary) -> dict[str, bool]:
     return {
         "current_usage_kwh": usage.current_usage_kwh is not None,
@@ -612,64 +575,6 @@ def _usage_field_presence(usage: UsageSummary) -> dict[str, bool]:
         "cycle_start_date": usage.cycle_start_date is not None,
         "cycle_end_date": usage.cycle_end_date is not None,
         "unit": usage.unit is not None,
-    }
-
-
-def _usage_debug_details(raw: dict[str, Any] | None) -> dict[str, Any]:
-    if not raw:
-        return {}
-    data = _usage_data(raw)
-    metrics = _find_first(data, ("OtherUsageMetrics", "otherUsageMetrics"))
-    by_month = _first_dict(_find_first(data, ("ByMonth", "byMonth")))
-    by_day = _find_first(data, ("ByDay", "byDay"))
-    by_day_items = [item for item in by_day if isinstance(item, dict)] if isinstance(by_day, list) else []
-    return {
-        "other_usage_metrics": _metrics_debug_details(metrics),
-        "current_cycle": _to_str(_find_first(data, ("CurrentCycle", "currentCycle"))),
-        "date_range": _to_str(_find_first(data, ("DateRange", "dateRange"))),
-        "by_month": _period_debug_details(by_month, "Months"),
-        "by_day": [_period_debug_details(item, "Days") for item in by_day_items[:2]],
-    }
-
-
-def _metrics_debug_details(metrics: Any) -> dict[str, Any]:
-    if not isinstance(metrics, dict):
-        return {}
-    return {
-        str(section): [
-            {
-                "key": _to_str(_find_first(item, ("Key", "key", "Type", "type", "Name", "name"))),
-                "value": _to_str(_find_first(item, ("Value", "value", "Amount", "amount", "Usage", "usage"))),
-                "unit": _to_str(_find_first(item, ("ValueUnit", "valueUnit", "Unit", "unit"))),
-            }
-            for item in items[:6]
-            if isinstance(item, dict)
-        ]
-        for section, items in metrics.items()
-        if isinstance(items, list)
-    }
-
-
-def _period_debug_details(period: dict[str, Any] | None, item_key: str) -> dict[str, Any]:
-    if not isinstance(period, dict):
-        return {}
-    items = period.get(item_key) or period.get(item_key.lower())
-    return {
-        "range": _to_str(_find_first(period, ("Range", "range"))),
-        "index": _to_str(_find_first(period, ("Index", "index"))),
-        "items_length": len(items) if isinstance(items, list) else None,
-        "first_item": _scalar_dict(items[0]) if isinstance(items, list) and items else None,
-        "last_item": _scalar_dict(items[-1]) if isinstance(items, list) and items else None,
-    }
-
-
-def _scalar_dict(value: Any) -> dict[str, Any]:
-    if not isinstance(value, dict):
-        return {}
-    return {
-        str(key): child
-        for key, child in value.items()
-        if child is None or isinstance(child, (str, int, float, bool))
     }
 
 

@@ -464,42 +464,6 @@ def test_smart_usage_keeps_reported_display_units():
     assert usage.unit == "kWh"
 
 
-def test_smart_usage_prefers_regular_current_kwh_when_available():
-    class Client(MyTNBClient):
-        def __init__(self):
-            super().__init__(username="user@example.test", password="secret")
-            self.user = {"UserID": "user-id"}
-
-        def post_v7_service(self, service_name, request):
-            if service_name == "GetAccountUsageSmart":
-                return {
-                    "data": {
-                        "OtherUsageMetrics": {
-                            "Usage": [{"Key": "CURRENTUSAGE", "Value": "518", "ValueUnit": "kWh"}],
-                            "Cost": [
-                                {"Key": "CURRENTCOST", "Value": "175.76", "ValueUnit": "RM"},
-                                {"Key": "PROJECTEDCOST", "Value": "227.45", "ValueUnit": "RM"},
-                            ],
-                        }
-                    }
-                }
-            assert service_name == "GetAccountUsage"
-            return {
-                "data": {
-                    "OtherUsageMetrics": {
-                        "Usage": [{"Key": "CURRENTUSAGE", "Value": "815", "ValueUnit": "kWh"}],
-                        "Cost": [{"Key": "CURRENTCOST", "Value": "249.80", "ValueUnit": "RM"}],
-                    }
-                }
-            }
-
-    usage = Client().get_usage("123456789012", smart_meter_code="SMR")
-
-    assert usage.current_usage_kwh == 815
-    assert usage.current_cost == 175.76
-    assert usage.projected_cost == 227.45
-
-
 def test_usage_does_not_treat_historical_month_totals_as_current_values():
     class Client(MyTNBClient):
         def __init__(self):
