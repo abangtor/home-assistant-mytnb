@@ -199,7 +199,7 @@ class MyTNBClient:
                 "accountType": account_type or "",
             }
             raw = self.post_v7_service(service_name, request)
-        usage = _usage_summary_from_raw(account_number, raw, smart_meter=bool(smart_meter_code))
+        usage = _usage_summary_from_raw(account_number, raw)
 
         if smart_meter_code and not _has_usage_values(usage):
             LOGGER.debug(
@@ -219,6 +219,26 @@ class MyTNBClient:
                 },
             )
             usage = _usage_summary_from_raw(account_number, raw)
+
+        if smart_meter_code and service_name == "GetAccountUsageSmart":
+            regular_raw = self.post_v7_service(
+                "GetAccountUsage",
+                {
+                    "contractAccount": account_number,
+                    "isOwner": self._owned_value(is_owned),
+                    "usrInf": self._user_info(),
+                    "accountType": account_type or "",
+                },
+            )
+            regular_usage = _usage_summary_from_raw(account_number, regular_raw)
+            LOGGER.debug(
+                "GetAccountUsage comparison for smart myTNB account ending %s: fields=%s details=%s response_shape=%s",
+                _account_suffix(account_number),
+                _usage_field_presence(regular_usage),
+                _usage_debug_details(regular_usage.raw),
+                _payload_shape(regular_usage.raw),
+            )
+            usage = _merge_regular_usage_into_smart_usage(usage, regular_usage)
 
         LOGGER.debug(
             "%s usage parse for myTNB account ending %s: fields=%s details=%s response_shape=%s",
@@ -515,7 +535,7 @@ def _usage_data(raw: dict[str, Any]) -> Any:
     return _find_first(raw, ("data", "Data", "UsageHistoryData", "SMUsageHistoryData")) or raw
 
 
-def _usage_summary_from_raw(account_number: str, raw: dict[str, Any], *, smart_meter: bool = False) -> UsageSummary:
+def _usage_summary_from_raw(account_number: str, raw: dict[str, Any]) -> UsageSummary:
     data = _usage_data(raw)
     current_usage_kwh = _metric_value(data, "Usage", ("CURRENTUSAGE",))
     if current_usage_kwh is None:
@@ -528,10 +548,6 @@ def _usage_summary_from_raw(account_number: str, raw: dict[str, Any], *, smart_m
     if current_cost is None:
         current_cost = _to_float(_find_first(data, ("CurrentCost", "AmountTotal", "ElectricCost", "Amount")))
     projected_cost = _metric_value(data, "Cost", ("PROJECTEDCOST",))
-    if smart_meter:
-        current_usage_kwh = _smart_usage_kwh(current_usage_kwh, current_usage_unit)
-        current_cost = _smart_cost_rm(current_cost)
-        projected_cost = _smart_cost_rm(projected_cost)
     return UsageSummary(
         account_number=account_number,
         current_usage_kwh=current_usage_kwh,
@@ -559,6 +575,22 @@ def _has_usage_values(usage: UsageSummary) -> bool:
             usage.cycle_end_date,
         )
     )
+
+
+def _merge_regular_usage_into_smart_usage(smart_usage: UsageSummary, regular_usage: UsageSummary) -> UsageSummary:
+    if regular_usage.current_usage_kwh is not None:
+        smart_usage.current_usage_kwh = regular_usage.current_usage_kwh
+    if smart_usage.current_cost is None:
+        smart_usage.current_cost = regular_usage.current_cost
+    if smart_usage.projected_cost is None:
+        smart_usage.projected_cost = regular_usage.projected_cost
+    if smart_usage.cycle_start_date is None:
+        smart_usage.cycle_start_date = regular_usage.cycle_start_date
+    if smart_usage.cycle_end_date is None:
+        smart_usage.cycle_end_date = regular_usage.cycle_end_date
+    if smart_usage.unit is None:
+        smart_usage.unit = regular_usage.unit
+    return smart_usage
 
 
 def _usage_field_presence(usage: UsageSummary) -> dict[str, bool]:
@@ -629,20 +661,6 @@ def _scalar_dict(value: Any) -> dict[str, Any]:
         for key, child in value.items()
         if child is None or isinstance(child, (str, int, float, bool))
     }
-
-
-def _smart_usage_kwh(value: float | None, unit: str | None) -> float | None:
-    if value is None:
-        return None
-    if unit and unit.strip().lower() == "kwh":
-        return value / 1000
-    return value
-
-
-def _smart_cost_rm(value: float | None) -> float | None:
-    if value is None:
-        return None
-    return value / 100
 
 
 def _metric_value(data: Any, section: str, keys: Iterable[str]) -> float | None:
