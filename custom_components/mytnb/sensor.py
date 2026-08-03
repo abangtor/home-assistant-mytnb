@@ -28,6 +28,7 @@ class MyTNBSensorEntityDescription(SensorEntityDescription):
 SENSORS: tuple[MyTNBSensorEntityDescription, ...] = (
     MyTNBSensorEntityDescription(
         key="current_usage_kwh",
+        name="current usage",
         translation_key="current_usage_kwh",
         native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
         device_class=SensorDeviceClass.ENERGY,
@@ -36,6 +37,7 @@ SENSORS: tuple[MyTNBSensorEntityDescription, ...] = (
     ),
     MyTNBSensorEntityDescription(
         key="current_cost",
+        name="bill so far",
         translation_key="current_cost",
         native_unit_of_measurement="MYR",
         device_class=SensorDeviceClass.MONETARY,
@@ -43,6 +45,7 @@ SENSORS: tuple[MyTNBSensorEntityDescription, ...] = (
     ),
     MyTNBSensorEntityDescription(
         key="projected_cost",
+        name="projected bill",
         translation_key="projected_cost",
         native_unit_of_measurement="MYR",
         device_class=SensorDeviceClass.MONETARY,
@@ -50,6 +53,7 @@ SENSORS: tuple[MyTNBSensorEntityDescription, ...] = (
     ),
     MyTNBSensorEntityDescription(
         key="last_bill_amount",
+        name="last bill amount",
         translation_key="last_bill_amount",
         native_unit_of_measurement="MYR",
         device_class=SensorDeviceClass.MONETARY,
@@ -57,6 +61,7 @@ SENSORS: tuple[MyTNBSensorEntityDescription, ...] = (
     ),
     MyTNBSensorEntityDescription(
         key="last_bill_date",
+        name="last bill date",
         translation_key="last_bill_date",
         device_class=SensorDeviceClass.DATE,
         value_fn=lambda summary: _date(summary["last_bill"].get("bill_date")),
@@ -99,6 +104,8 @@ class MyTNBSensor(CoordinatorEntity[MyTNBCoordinator], SensorEntity):
         self._account_number = account["account_number"]
         account_name = account.get("nickname") or account.get("name") or self._account_number
         self._attr_unique_id = f"{self._account_number}_{description.key}"
+        self._attr_has_entity_name = False
+        self._attr_name = f"{account_name} {description.name}"
         self._attr_translation_placeholders = {"account_name": account_name}
         self._attr_device_info = {
             "identifiers": {(DOMAIN, self._account_number)},

@@ -12,10 +12,8 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.selector import (
     NumberSelector,
     NumberSelectorConfig,
-    NumberSelectorMode,
     TextSelector,
     TextSelectorConfig,
-    TextSelectorType,
 )
 
 from .const import (
@@ -97,7 +95,7 @@ async def _async_validate_input(hass: HomeAssistant, data: dict[str, Any]) -> No
 
 def _user_schema(defaults: dict[str, Any] | None = None) -> vol.Schema:
     defaults = defaults or {}
-    secret_text = TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD))
+    secret_text = TextSelector(TextSelectorConfig(type="password"))
     multiline_text = TextSelector(TextSelectorConfig(multiline=True))
     return vol.Schema(
         {
@@ -127,7 +125,7 @@ def _options_schema(options: dict[str, Any]) -> vol.Schema:
                     min=MIN_SCAN_INTERVAL_MINUTES,
                     max=1440,
                     step=15,
-                    mode=NumberSelectorMode.BOX,
+                    mode="box",
                     unit_of_measurement="minutes",
                 )
             )
