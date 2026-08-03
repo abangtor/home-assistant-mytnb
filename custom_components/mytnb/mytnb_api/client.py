@@ -196,17 +196,17 @@ class MyTNBClient:
             }
             raw = self.post_v7_service("GetAccountUsage", request)
         data = _usage_data(raw)
+        current_usage_kwh = _metric_value(data, "Usage", ("CURRENTUSAGE",))
+        if current_usage_kwh is None:
+            current_usage_kwh = _to_float(_find_first(data, ("CurrentUsageKWH", "UsageTotal", "ElectricUsage", "Usage")))
+        current_cost = _metric_value(data, "Cost", ("CURRENTCOST",))
+        if current_cost is None:
+            current_cost = _to_float(_find_first(data, ("CurrentCost", "AmountTotal", "ElectricCost", "Amount")))
         return UsageSummary(
             account_number=account_number,
-            current_usage_kwh=(
-                _metric_value(data, "Usage", ("CURRENTUSAGE",))
-                or _to_float(_find_first(data, ("CurrentUsageKWH", "UsageTotal", "ElectricUsage", "Usage")))
-            ),
+            current_usage_kwh=current_usage_kwh,
             average_usage_kwh=_metric_value(data, "Usage", ("AVERAGEUSAGE",)),
-            current_cost=(
-                _metric_value(data, "Cost", ("CURRENTCOST",))
-                or _to_float(_find_first(data, ("CurrentCost", "AmountTotal", "ElectricCost", "Amount")))
-            ),
+            current_cost=current_cost,
             projected_cost=_metric_value(data, "Cost", ("PROJECTEDCOST",)),
             cycle_start_date=_to_str(
                 _find_first(data, ("CurrentCycleStartDate", "CurrentBillingStartDate", "BillingStartDate", "StartDate", "Date"))
@@ -499,7 +499,7 @@ def _usage_data(raw: dict[str, Any]) -> Any:
 
 def _metric_value(data: Any, section: str, keys: Iterable[str]) -> float | None:
     metric = _find_metric(data, section, keys)
-    return _to_float(_find_first(metric, ("Value", "value")) if metric else None)
+    return _to_float(_find_first(metric, ("Value", "value", "Amount", "amount", "Usage", "usage")) if metric else None)
 
 
 def _metric_unit(data: Any, section: str, keys: Iterable[str]) -> str | None:
@@ -514,14 +514,18 @@ def _find_metric(data: Any, section: str, keys: Iterable[str]) -> dict[str, Any]
     items = metrics.get(section) or metrics.get(section.lower())
     if not isinstance(items, list):
         return None
-    wanted = {key.upper() for key in keys}
+    wanted = {_normalize_metric_key(key) for key in keys}
     for item in items:
         if not isinstance(item, dict):
             continue
-        key = _to_str(_find_first(item, ("Key", "key")))
-        if key and key.upper() in wanted:
+        key = _to_str(_find_first(item, ("Key", "key", "Type", "type", "Name", "name")))
+        if key and _normalize_metric_key(key) in wanted:
             return item
     return None
+
+
+def _normalize_metric_key(value: Any) -> str:
+    return "".join(ch for ch in str(value).upper() if ch.isalnum())
 
 
 def _find_first(value: Any, keys: Iterable[str]) -> Any:
@@ -580,7 +584,10 @@ def _to_float(value: Any) -> float | None:
     if value is None or value == "":
         return None
     try:
-        return float(str(value).replace(",", ""))
+        text = str(value).strip().replace(",", "").replace("RM", "").replace("kWh", "").strip()
+        if text.endswith("%"):
+            text = text[:-1].strip()
+        return float(text)
     except (TypeError, ValueError):
         return None
 

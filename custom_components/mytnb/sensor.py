@@ -4,7 +4,8 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import date
+from datetime import UTC, date, datetime
+import re
 from typing import Any
 
 from homeassistant.components.sensor import SensorDeviceClass, SensorEntity, SensorEntityDescription, SensorStateClass
@@ -148,6 +149,13 @@ class MyTNBSensor(CoordinatorEntity[MyTNBCoordinator], SensorEntity):
 def _date(value: str | None) -> date | None:
     if not value:
         return None
+    if match := re.fullmatch(r"/Date\((\d+)(?:[+-]\d+)?\)/", value.strip()):
+        return datetime.fromtimestamp(int(match.group(1)) / 1000, tz=UTC).date()
+    for fmt in ("%Y-%m-%d", "%d/%m/%Y", "%m/%d/%Y"):
+        try:
+            return datetime.strptime(value[:10], fmt).date()
+        except ValueError:
+            pass
     try:
         return date.fromisoformat(value[:10])
     except ValueError:

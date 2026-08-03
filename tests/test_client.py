@@ -333,6 +333,34 @@ def test_usage_reads_current_app_other_usage_metrics():
     assert usage.unit == "kWh"
 
 
+def test_usage_keeps_zero_metric_values_and_alt_metric_shape():
+    class Client(MyTNBClient):
+        def __init__(self):
+            super().__init__(username="user@example.test", password="secret")
+            self.user = {"UserID": "user-id"}
+
+        def post_v7_service(self, service_name, request):
+            assert service_name == "GetAccountUsage"
+            return {
+                "data": {
+                    "OtherUsageMetrics": {
+                        "usage": [{"Type": "CURRENT_USAGE", "Amount": "0 kWh", "Unit": "kWh"}],
+                        "cost": [
+                            {"Name": "CURRENT_COST", "Amount": "RM 0.00"},
+                            {"Name": "PROJECTED_COST", "Amount": "RM 0.00"},
+                        ],
+                    }
+                }
+            }
+
+    usage = Client().get_usage("123456789012", account_type="1")
+
+    assert usage.current_usage_kwh == 0
+    assert usage.current_cost == 0
+    assert usage.projected_cost == 0
+    assert usage.unit == "kWh"
+
+
 def test_get_summaries_reuses_returned_accounts():
     class Client(MyTNBClient):
         def __init__(self):
