@@ -8,6 +8,7 @@ available because the legacy ASMX layer has a few wrapper variants.
 from __future__ import annotations
 
 import json
+import logging
 import uuid
 from collections.abc import Iterable
 from typing import Any
@@ -25,6 +26,8 @@ DEFAULT_TIMEOUT = 30.0
 DEFAULT_APP_VERSION = "4.1.1"
 DEFAULT_VERSION_CODE = "1491"
 DEFAULT_OS_TYPE_ANDROID = "1"
+
+LOGGER = logging.getLogger(__name__)
 
 
 class MyTNBClient:
@@ -179,6 +182,7 @@ class MyTNBClient:
         """Read usage for one account and normalize common current-cycle fields."""
 
         self._ensure_login()
+        service_name = "GetAccountUsageSmart" if smart_meter_code else "GetAccountUsage"
         if smart_meter_code:
             request = {
                 "contractAccount": account_number,
@@ -186,7 +190,7 @@ class MyTNBClient:
                 "metercode": smart_meter_code,
                 "usrInf": self._user_info(),
             }
-            raw = self.post_v7_service("GetAccountUsageSmart", request)
+            raw = self.post_v7_service(service_name, request)
         else:
             request = {
                 "contractAccount": account_number,
@@ -194,30 +198,36 @@ class MyTNBClient:
                 "usrInf": self._user_info(),
                 "accountType": account_type or "",
             }
-            raw = self.post_v7_service("GetAccountUsage", request)
-        data = _usage_data(raw)
-        current_usage_kwh = _metric_value(data, "Usage", ("CURRENTUSAGE",))
-        if current_usage_kwh is None:
-            current_usage_kwh = _to_float(_find_first(data, ("CurrentUsageKWH", "UsageTotal", "ElectricUsage", "Usage")))
-        current_cost = _metric_value(data, "Cost", ("CURRENTCOST",))
-        if current_cost is None:
-            current_cost = _to_float(_find_first(data, ("CurrentCost", "AmountTotal", "ElectricCost", "Amount")))
-        return UsageSummary(
-            account_number=account_number,
-            current_usage_kwh=current_usage_kwh,
-            average_usage_kwh=_metric_value(data, "Usage", ("AVERAGEUSAGE",)),
-            current_cost=current_cost,
-            projected_cost=_metric_value(data, "Cost", ("PROJECTEDCOST",)),
-            cycle_start_date=_to_str(
-                _find_first(data, ("CurrentCycleStartDate", "CurrentBillingStartDate", "BillingStartDate", "StartDate", "Date"))
-            ),
-            cycle_end_date=_to_str(_find_first(data, ("CurrentBillingEndDate", "BillingEndDate", "EndDate"))),
-            unit=(
-                _metric_unit(data, "Usage", ("CURRENTUSAGE",))
-                or _to_str(_find_first(data, ("UsageUnit", "Unit")))
-            ),
-            raw=raw,
-        )
+            raw = self.post_v7_service(service_name, request)
+        usage = _usage_summary_from_raw(account_number, raw)
+
+        if smart_meter_code and not _has_usage_values(usage):
+            LOGGER.debug(
+                "%s returned no usage values for myTNB account ending %s; falling back to GetAccountUsage. Response shape: %s",
+                service_name,
+                _account_suffix(account_number),
+                _payload_shape(raw),
+            )
+            service_name = "GetAccountUsage"
+            raw = self.post_v7_service(
+                service_name,
+                {
+                    "contractAccount": account_number,
+                    "isOwner": self._owned_value(is_owned),
+                    "usrInf": self._user_info(),
+                    "accountType": account_type or "",
+                },
+            )
+            usage = _usage_summary_from_raw(account_number, raw)
+
+        if not _has_usage_values(usage):
+            LOGGER.debug(
+                "%s returned no usage values for myTNB account ending %s. Response shape: %s",
+                service_name,
+                _account_suffix(account_number),
+                _payload_shape(usage.raw),
+            )
+        return usage
 
     def get_bill_history(self, account_number: str, *, is_owned: bool | None = None) -> dict[str, Any]:
         """Read bill history for one account."""
@@ -497,6 +507,46 @@ def _usage_data(raw: dict[str, Any]) -> Any:
     return _find_first(raw, ("data", "Data", "UsageHistoryData", "SMUsageHistoryData")) or raw
 
 
+def _usage_summary_from_raw(account_number: str, raw: dict[str, Any]) -> UsageSummary:
+    data = _usage_data(raw)
+    current_usage_kwh = _metric_value(data, "Usage", ("CURRENTUSAGE",))
+    if current_usage_kwh is None:
+        current_usage_kwh = _to_float(_find_first(data, ("CurrentUsageKWH", "UsageTotal", "ElectricUsage", "Usage")))
+    current_cost = _metric_value(data, "Cost", ("CURRENTCOST",))
+    if current_cost is None:
+        current_cost = _to_float(_find_first(data, ("CurrentCost", "AmountTotal", "ElectricCost", "Amount")))
+    return UsageSummary(
+        account_number=account_number,
+        current_usage_kwh=current_usage_kwh,
+        average_usage_kwh=_metric_value(data, "Usage", ("AVERAGEUSAGE",)),
+        current_cost=current_cost,
+        projected_cost=_metric_value(data, "Cost", ("PROJECTEDCOST",)),
+        cycle_start_date=_to_str(
+            _find_first(data, ("CurrentCycleStartDate", "CurrentBillingStartDate", "BillingStartDate", "StartDate", "Date"))
+        ),
+        cycle_end_date=_to_str(_find_first(data, ("CurrentBillingEndDate", "BillingEndDate", "EndDate"))),
+        unit=(
+            _metric_unit(data, "Usage", ("CURRENTUSAGE",))
+            or _to_str(_find_first(data, ("UsageUnit", "Unit")))
+        ),
+        raw=raw,
+    )
+
+
+def _has_usage_values(usage: UsageSummary) -> bool:
+    return any(
+        value is not None
+        for value in (
+            usage.current_usage_kwh,
+            usage.average_usage_kwh,
+            usage.current_cost,
+            usage.projected_cost,
+            usage.cycle_start_date,
+            usage.cycle_end_date,
+        )
+    )
+
+
 def _metric_value(data: Any, section: str, keys: Iterable[str]) -> float | None:
     metric = _find_metric(data, section, keys)
     return _to_float(_find_first(metric, ("Value", "value", "Amount", "amount", "Usage", "usage")) if metric else None)
@@ -596,6 +646,22 @@ def _to_str(value: Any) -> str | None:
     if value is None:
         return None
     return str(value)
+
+
+def _account_suffix(account_number: str) -> str:
+    return account_number[-4:] if len(account_number) > 4 else "unknown"
+
+
+def _payload_shape(value: Any, *, depth: int = 0) -> Any:
+    if depth >= 4:
+        return type(value).__name__
+    if isinstance(value, dict):
+        return {str(key): _payload_shape(child, depth=depth + 1) for key, child in value.items()}
+    if isinstance(value, list):
+        if not value:
+            return []
+        return [{"length": len(value), "item": _payload_shape(value[0], depth=depth + 1)}]
+    return type(value).__name__
 
 
 def _dataclass_dict(value: Any) -> dict[str, Any]:

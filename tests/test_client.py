@@ -262,7 +262,7 @@ def test_read_endpoint_request_shapes_match_current_app():
     client.get_usage("123456789012", is_owned=True, smart_meter_code="SMR")
     client.get_bill_history("123456789012", is_owned=False)
 
-    due, status, usage, smart_usage, bill = client.calls
+    due, status, usage, smart_usage, fallback_usage, bill = client.calls
     assert due == (
         "GetAccountDueAmount",
         {"contractAccount": "123456789012", "isOwnedAccount": False, "usrInf": client._user_info()},
@@ -278,6 +278,10 @@ def test_read_endpoint_request_shapes_match_current_app():
     assert smart_usage == (
         "GetAccountUsageSmart",
         {"contractAccount": "123456789012", "isOwner": True, "metercode": "SMR", "usrInf": client._user_info()},
+    )
+    assert fallback_usage == (
+        "GetAccountUsage",
+        {"contractAccount": "123456789012", "isOwner": True, "usrInf": client._user_info(), "accountType": ""},
     )
     assert bill == (
         "GetBillHistory",
@@ -359,6 +363,49 @@ def test_usage_keeps_zero_metric_values_and_alt_metric_shape():
     assert usage.current_cost == 0
     assert usage.projected_cost == 0
     assert usage.unit == "kWh"
+
+
+def test_smart_usage_without_values_falls_back_to_regular_usage():
+    class Client(MyTNBClient):
+        def __init__(self):
+            super().__init__(username="user@example.test", password="secret")
+            self.user = {"UserID": "user-id"}
+            self.calls = []
+
+        def post_v7_service(self, service_name, request):
+            self.calls.append(service_name)
+            if service_name == "GetAccountUsageSmart":
+                return {"data": {"message": "No usage data"}}
+            assert service_name == "GetAccountUsage"
+            return {
+                "data": {
+                    "OtherUsageMetrics": {
+                        "Usage": [{"Key": "CURRENTUSAGE", "Value": "123", "ValueUnit": "kWh"}],
+                        "Cost": [{"Key": "CURRENTCOST", "Value": "45.67", "ValueUnit": "RM"}],
+                    }
+                }
+            }
+
+    client = Client()
+    usage = client.get_usage(
+        "123456789012",
+        is_owned=True,
+        account_type="1",
+        smart_meter_code="SMR",
+    )
+
+    assert usage.current_usage_kwh == 123
+    assert usage.current_cost == 45.67
+    assert usage.unit == "kWh"
+    assert client.calls == ["GetAccountUsageSmart", "GetAccountUsage"]
+    assert usage.raw == {
+        "data": {
+            "OtherUsageMetrics": {
+                "Usage": [{"Key": "CURRENTUSAGE", "Value": "123", "ValueUnit": "kWh"}],
+                "Cost": [{"Key": "CURRENTCOST", "Value": "45.67", "ValueUnit": "RM"}],
+            }
+        }
+    }
 
 
 def test_get_summaries_reuses_returned_accounts():
