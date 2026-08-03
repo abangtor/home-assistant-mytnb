@@ -220,6 +220,13 @@ class MyTNBClient:
             )
             usage = _usage_summary_from_raw(account_number, raw)
 
+        LOGGER.debug(
+            "%s usage parse for myTNB account ending %s: fields=%s response_shape=%s",
+            service_name,
+            _account_suffix(account_number),
+            _usage_field_presence(usage),
+            _payload_shape(usage.raw),
+        )
         if not _has_usage_values(usage):
             LOGGER.debug(
                 "%s returned no usage values for myTNB account ending %s. Response shape: %s",
@@ -545,6 +552,18 @@ def _has_usage_values(usage: UsageSummary) -> bool:
             usage.cycle_end_date,
         )
     )
+
+
+def _usage_field_presence(usage: UsageSummary) -> dict[str, bool]:
+    return {
+        "current_usage_kwh": usage.current_usage_kwh is not None,
+        "average_usage_kwh": usage.average_usage_kwh is not None,
+        "current_cost": usage.current_cost is not None,
+        "projected_cost": usage.projected_cost is not None,
+        "cycle_start_date": usage.cycle_start_date is not None,
+        "cycle_end_date": usage.cycle_end_date is not None,
+        "unit": usage.unit is not None,
+    }
 
 
 def _metric_value(data: Any, section: str, keys: Iterable[str]) -> float | None:
