@@ -12,7 +12,6 @@ from typing import Any
 
 from .client import DEFAULT_APP_BASE_URL, DEFAULT_BASE_URL, DEFAULT_CORE_BASE_URL, MyTNBClient
 from .exceptions import MyTNBError
-from .secrets import load_openclaw_auth_profile
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -48,9 +47,6 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--api-key-id", default=os.getenv("MYTNB_API_KEY_ID"), help=argparse.SUPPRESS)
     parser.add_argument("--public-key-xml", default=os.getenv("MYTNB_PUBLIC_KEY_XML"), help=argparse.SUPPRESS)
     parser.add_argument("--legacy-unencrypted", action="store_true", help=argparse.SUPPRESS)
-    parser.add_argument("--profile", default=os.getenv("MYTNB_PROFILE", "mytnb"), help="OpenClaw auth profile name")
-    parser.add_argument("--secrets-file", default=os.getenv("OPENCLAW_SECRETS_FILE"), help="OpenClaw secrets file path")
-    parser.add_argument("--no-secrets", action="store_true", help="Do not read OpenClaw secrets.json")
 
     subparsers = parser.add_subparsers(required=True)
 
@@ -85,36 +81,28 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def client_from_args(args: argparse.Namespace) -> MyTNBClient:
-    profile: dict[str, Any] = {}
-    if not args.no_secrets:
-        profile = load_openclaw_auth_profile(args.profile, secrets_file=args.secrets_file)
-    username = args.username or profile.get("username")
-    password = args.password or profile.get("password")
+    username = args.username
+    password = args.password
     if username and not password:
         password = getpass.getpass("myTNB password: ")
     return MyTNBClient(
         username=username,
         password=password,
-        base_url=args.base_url or profile.get("baseUrl") or DEFAULT_BASE_URL,
-        app_base_url=args.app_base_url or profile.get("appBaseUrl") or DEFAULT_APP_BASE_URL,
-        core_base_url=args.core_base_url or profile.get("coreBaseUrl") or DEFAULT_CORE_BASE_URL,
+        base_url=args.base_url or DEFAULT_BASE_URL,
+        app_base_url=args.app_base_url or DEFAULT_APP_BASE_URL,
+        core_base_url=args.core_base_url or DEFAULT_CORE_BASE_URL,
         timeout=args.timeout,
-        device_id=args.device_id or profile.get("deviceId") or profile.get("device_id"),
-        fcm_token=args.fcm_token or profile.get("fcmToken") or profile.get("fcm_token"),
-        app_version=args.app_version or profile.get("appVersion") or profile.get("app_version") or "4.1.1",
-        version_code=args.version_code or profile.get("versionCode") or profile.get("version_code") or "1491",
-        os_version=args.os_version or profile.get("osVersion") or profile.get("os_version") or "Android",
-        device_desc=args.device_desc or profile.get("deviceDesc") or profile.get("device_desc") or "",
-        x_api_key=args.x_api_key or profile.get("xApiKey") or profile.get("x_api_key"),
-        identity_x_api_key=(
-            args.identity_x_api_key
-            or profile.get("identityXApiKey")
-            or profile.get("identity_x_api_key")
-            or profile.get("identityXAPIKey")
-        ),
-        api_key=args.api_key or profile.get("apiKey") or profile.get("api_key"),
-        api_key_id=args.api_key_id or profile.get("apiKeyID") or profile.get("apiKeyId") or profile.get("api_key_id"),
-        public_key_xml=args.public_key_xml or profile.get("publicKeyXml"),
+        device_id=args.device_id,
+        fcm_token=args.fcm_token,
+        app_version=args.app_version or "4.1.1",
+        version_code=args.version_code or "1491",
+        os_version=args.os_version or "Android",
+        device_desc=args.device_desc or "",
+        x_api_key=args.x_api_key,
+        identity_x_api_key=args.identity_x_api_key,
+        api_key=args.api_key,
+        api_key_id=args.api_key_id,
+        public_key_xml=args.public_key_xml,
         encrypted=not args.legacy_unencrypted,
     )
 

@@ -79,7 +79,7 @@ def test_identity_gateway_header_can_differ_from_core_header():
 
 def test_get_encrypted_request_matches_current_app_shape():
     private_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
-    wrapped = get_encrypted_request({"UserName": "torsten", "n": 1}, public_key_xml=_public_key_xml(private_key))
+    wrapped = get_encrypted_request({"UserName": "example", "n": 1}, public_key_xml=_public_key_xml(private_key))
 
     assert set(wrapped) == {"dt"}
     assert set(wrapped["dt"]) == {"ae", "ak", "av"}
@@ -93,7 +93,7 @@ def test_get_encrypted_request_matches_current_app_shape():
     padded = decryptor.update(base64.b64decode(wrapped["dt"]["ae"])) + decryptor.finalize()
     plaintext = padded[: -padded[-1]].decode("utf-8")
 
-    assert json.loads(plaintext) == {"UserName": "torsten", "n": 1}
+    assert json.loads(plaintext) == {"UserName": "example", "n": 1}
 
 
 def test_post_core_sends_encrypted_body():
@@ -179,7 +179,7 @@ def test_accounts_request_includes_current_usrinf_v4_and_deviceinf():
                 fcm_token="fcm-1",
                 api_key_id="api-key-id",
             )
-            self.user = {"UserID": "user-id", "DisplayName": "Torsten"}
+            self.user = {"UserID": "user-id", "DisplayName": "Example User"}
             self.path = None
             self.request = None
 
@@ -200,7 +200,7 @@ def test_accounts_request_includes_current_usrinf_v4_and_deviceinf():
         "lang": "EN",
         "sec_auth_k1": "api-key-id",
         "sec_auth_k2": "",
-        "ses_param1": "Torsten",
+        "ses_param1": "Example User",
         "ses_param2": "",
         "IsWhiteList": False,
     }
@@ -220,7 +220,7 @@ def test_parse_current_account_record_shape():
 
     account = client._parse_account(
         {
-            "accNum": "220000000000",
+            "accNum": "123456789012",
             "ownerName": "Owner",
             "accountTypeId": "1",
             "isOwned": True,
@@ -228,7 +228,7 @@ def test_parse_current_account_record_shape():
         }
     )
 
-    assert account.account_number == "220000000000"
+    assert account.account_number == "123456789012"
     assert account.name == "Owner"
     assert account.account_type == "1"
     assert account.is_owned is True
@@ -253,32 +253,32 @@ def test_read_endpoint_request_shapes_match_current_app():
 
     client = Client()
 
-    client.get_account_due_amount("220000000000", is_owned=False)
-    client.get_account_status("220000000000", is_owned=True)
-    client.get_usage("220000000000", is_owned=True, account_type="1")
-    client.get_usage("220000000000", is_owned=True, smart_meter_code="SMR")
-    client.get_bill_history("220000000000", is_owned=False)
+    client.get_account_due_amount("123456789012", is_owned=False)
+    client.get_account_status("123456789012", is_owned=True)
+    client.get_usage("123456789012", is_owned=True, account_type="1")
+    client.get_usage("123456789012", is_owned=True, smart_meter_code="SMR")
+    client.get_bill_history("123456789012", is_owned=False)
 
     due, status, usage, smart_usage, bill = client.calls
     assert due == (
         "GetAccountDueAmount",
-        {"contractAccount": "220000000000", "isOwnedAccount": False, "usrInf": client._user_info()},
+        {"contractAccount": "123456789012", "isOwnedAccount": False, "usrInf": client._user_info()},
     )
     assert status == (
         "GetAccountStatus",
-        {"contractAccount": "220000000000", "isOwner": True, "usrInf": client._user_info()},
+        {"contractAccount": "123456789012", "isOwner": True, "usrInf": client._user_info()},
     )
     assert usage == (
         "GetAccountUsage",
-        {"contractAccount": "220000000000", "isOwner": True, "usrInf": client._user_info(), "accountType": "1"},
+        {"contractAccount": "123456789012", "isOwner": True, "usrInf": client._user_info(), "accountType": "1"},
     )
     assert smart_usage == (
         "GetAccountUsageSmart",
-        {"contractAccount": "220000000000", "isOwner": True, "metercode": "SMR", "usrInf": client._user_info()},
+        {"contractAccount": "123456789012", "isOwner": True, "metercode": "SMR", "usrInf": client._user_info()},
     )
     assert bill == (
         "GetBillHistory",
-        {"usrInf": client._user_info(), "contractAccount": "220000000000", "isOwnedAccount": False},
+        {"usrInf": client._user_info(), "contractAccount": "123456789012", "isOwnedAccount": False},
     )
 
 
@@ -287,7 +287,7 @@ def test_last_bill_reads_current_amount_key():
         def get_bill_history(self, account_number, *, is_owned=None):
             return {"data": [{"AmPayable": "123.45", "DtBill": "2026-08-01", "NrBill": "BILL"}]}
 
-    bill = Client().get_last_bill("220000000000")
+    bill = Client().get_last_bill("123456789012")
 
     assert bill.amount == 123.45
     assert bill.bill_date == "2026-08-01"
@@ -319,7 +319,7 @@ def test_usage_reads_current_app_other_usage_metrics():
                 }
             }
 
-    usage = Client().get_usage("220000000000", account_type="1")
+    usage = Client().get_usage("123456789012", account_type="1")
 
     assert usage.current_usage_kwh == 123
     assert usage.average_usage_kwh == 45
@@ -338,8 +338,8 @@ def test_get_summaries_reuses_returned_accounts():
 
         def get_accounts(self):
             return [
-                self._parse_account({"accNum": "220000000001", "ownerName": "A"}),
-                self._parse_account({"accNum": "220000000002", "ownerName": "B"}),
+                self._parse_account({"accNum": "123456789013", "ownerName": "A"}),
+                self._parse_account({"accNum": "123456789014", "ownerName": "B"}),
             ]
 
         def get_account_summary(self, account):
@@ -349,10 +349,10 @@ def test_get_summaries_reuses_returned_accounts():
     client = Client()
 
     assert client.get_summaries() == [
-        {"account": {"account_number": "220000000001"}},
-        {"account": {"account_number": "220000000002"}},
+        {"account": {"account_number": "123456789013"}},
+        {"account": {"account_number": "123456789014"}},
     ]
-    assert client.seen_accounts == ["220000000001", "220000000002"]
+    assert client.seen_accounts == ["123456789013", "123456789014"]
 
 
 def test_token_methods_store_returned_tokens():

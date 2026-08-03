@@ -91,12 +91,6 @@ The vendored API client lives in:
 custom_components/mytnb/mytnb_api/
 ```
 
-The reverse-engineering notes live in:
-
-```text
-docs/mytnb-apk-rest-api-analysis.md
-```
-
 ## CLI
 
 The moved API client still includes the diagnostic CLI entry point when the repo
@@ -106,8 +100,8 @@ is installed as an editable Python project:
 mytnb accounts
 mytnb summary
 mytnb summary --all
-mytnb usage --account-number 220000000000
-mytnb last-bill --account-number 220000000000
+mytnb usage --account-number <account_number>
+mytnb last-bill --account-number <account_number>
 ```
 
 `mytnb summary --all` is the best shape for the Home Assistant coordinator
