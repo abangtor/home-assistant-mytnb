@@ -6,6 +6,7 @@ from cryptography.hazmat.primitives.asymmetric import padding, rsa
 from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
 
 from custom_components.mytnb.mytnb_api.client import MyTNBClient, _unwrap_asmx
+from custom_components.mytnb.mytnb_api.models import Account, Bill, UsageSummary
 from custom_components.mytnb.mytnb_api.security import get_encrypted_request
 
 
@@ -355,6 +356,33 @@ def test_get_summaries_reuses_returned_accounts():
         {"account": {"account_number": "123456789014"}},
     ]
     assert client.seen_accounts == ["123456789013", "123456789014"]
+
+
+def test_summary_only_calls_sensor_backing_endpoints():
+    class Client(MyTNBClient):
+        def __init__(self):
+            super().__init__()
+            self.calls = []
+
+        def get_usage(self, account_number, *, is_owned=None, account_type=None, smart_meter_code=None):
+            self.calls.append("usage")
+            return UsageSummary(account_number=account_number)
+
+        def get_last_bill(self, account_number, *, is_owned=None):
+            self.calls.append("last_bill")
+            return Bill(account_number=account_number)
+
+        def get_account_due_amount(self, account_number, *, is_owned=None):
+            raise AssertionError("summary should not call due amount")
+
+        def get_account_status(self, account_number, *, is_owned=None):
+            raise AssertionError("summary should not call account status")
+
+    client = Client()
+    summary = client.get_account_summary(Account(account_number="123456789012", is_owned=True))
+
+    assert client.calls == ["usage", "last_bill"]
+    assert set(summary) == {"account", "usage", "last_bill"}
 
 
 def test_token_methods_store_returned_tokens():

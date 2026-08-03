@@ -246,7 +246,7 @@ class MyTNBClient:
         )
 
     def get_summary(self, account_number: str | None = None) -> dict[str, Any]:
-        """Return account, usage, due/status raw data, and latest bill."""
+        """Return account, usage, and latest bill data."""
 
         accounts = self.get_accounts()
         account = self._select_account(accounts, account_number)
@@ -258,7 +258,7 @@ class MyTNBClient:
         return [self.get_account_summary(account) for account in self.get_accounts()]
 
     def get_account_summary(self, account: Account) -> dict[str, Any]:
-        """Return account, usage, due/status raw data, and latest bill for an account."""
+        """Return account, usage, and latest bill data for an account."""
 
         usage = self.get_usage(
             account.account_number,
@@ -267,14 +267,10 @@ class MyTNBClient:
             smart_meter_code=account.smart_meter_code,
         )
         last_bill = self.get_last_bill(account.account_number, is_owned=account.is_owned)
-        due = self.get_account_due_amount(account.account_number, is_owned=account.is_owned)
-        status = self.get_account_status(account.account_number, is_owned=account.is_owned)
         return {
             "account": _dataclass_dict(account),
             "usage": _dataclass_dict(usage),
             "last_bill": _dataclass_dict(last_bill),
-            "due_raw": due,
-            "status_raw": status,
         }
 
     def post_v7_service(self, service_name: str, request: dict[str, Any]) -> dict[str, Any]:

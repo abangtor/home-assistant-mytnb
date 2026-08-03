@@ -105,7 +105,7 @@ mytnb last-bill --account-number <account_number>
 ```
 
 `mytnb summary --all` is the best shape for the Home Assistant coordinator
-refresh: it logs in once, reads linked accounts, then returns one read-only
+refresh: it logs in once, reads linked accounts, then returns one sensor-ready
 summary per account.
 
 ## API Notes
