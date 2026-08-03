@@ -408,6 +408,37 @@ def test_smart_usage_without_values_falls_back_to_regular_usage():
     }
 
 
+def test_smart_usage_scales_wh_and_sen_to_ha_units():
+    class Client(MyTNBClient):
+        def __init__(self):
+            super().__init__(username="user@example.test", password="secret")
+            self.user = {"UserID": "user-id"}
+
+        def post_v7_service(self, service_name, request):
+            assert service_name == "GetAccountUsageSmart"
+            return {
+                "data": {
+                    "OtherUsageMetrics": {
+                        "Usage": [
+                            {"Key": "CURRENTUSAGE", "Value": "14150", "ValueUnit": "kWh"},
+                            {"Key": "AVERAGEUSAGE", "Value": "0%", "ValueUnit": "%"},
+                        ],
+                        "Cost": [
+                            {"Key": "CURRENTCOST", "Value": "1482.80", "ValueUnit": "RM"},
+                            {"Key": "PROJECTEDCOST", "Value": "1520.00", "ValueUnit": "RM"},
+                        ],
+                    }
+                }
+            }
+
+    usage = Client().get_usage("123456789012", smart_meter_code="SMR")
+
+    assert usage.current_usage_kwh == 14.15
+    assert usage.current_cost == 14.828
+    assert usage.projected_cost == 15.2
+    assert usage.unit == "kWh"
+
+
 def test_get_summaries_reuses_returned_accounts():
     class Client(MyTNBClient):
         def __init__(self):

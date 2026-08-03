@@ -199,7 +199,7 @@ class MyTNBClient:
                 "accountType": account_type or "",
             }
             raw = self.post_v7_service(service_name, request)
-        usage = _usage_summary_from_raw(account_number, raw)
+        usage = _usage_summary_from_raw(account_number, raw, smart_meter=bool(smart_meter_code))
 
         if smart_meter_code and not _has_usage_values(usage):
             LOGGER.debug(
@@ -514,28 +514,34 @@ def _usage_data(raw: dict[str, Any]) -> Any:
     return _find_first(raw, ("data", "Data", "UsageHistoryData", "SMUsageHistoryData")) or raw
 
 
-def _usage_summary_from_raw(account_number: str, raw: dict[str, Any]) -> UsageSummary:
+def _usage_summary_from_raw(account_number: str, raw: dict[str, Any], *, smart_meter: bool = False) -> UsageSummary:
     data = _usage_data(raw)
     current_usage_kwh = _metric_value(data, "Usage", ("CURRENTUSAGE",))
     if current_usage_kwh is None:
         current_usage_kwh = _to_float(_find_first(data, ("CurrentUsageKWH", "UsageTotal", "ElectricUsage", "Usage")))
+    current_usage_unit = (
+        _metric_unit(data, "Usage", ("CURRENTUSAGE",))
+        or _to_str(_find_first(data, ("UsageUnit", "Unit")))
+    )
     current_cost = _metric_value(data, "Cost", ("CURRENTCOST",))
     if current_cost is None:
         current_cost = _to_float(_find_first(data, ("CurrentCost", "AmountTotal", "ElectricCost", "Amount")))
+    projected_cost = _metric_value(data, "Cost", ("PROJECTEDCOST",))
+    if smart_meter:
+        current_usage_kwh = _smart_usage_kwh(current_usage_kwh, current_usage_unit)
+        current_cost = _smart_cost_rm(current_cost)
+        projected_cost = _smart_cost_rm(projected_cost)
     return UsageSummary(
         account_number=account_number,
         current_usage_kwh=current_usage_kwh,
         average_usage_kwh=_metric_value(data, "Usage", ("AVERAGEUSAGE",)),
         current_cost=current_cost,
-        projected_cost=_metric_value(data, "Cost", ("PROJECTEDCOST",)),
+        projected_cost=projected_cost,
         cycle_start_date=_to_str(
             _find_first(data, ("CurrentCycleStartDate", "CurrentBillingStartDate", "BillingStartDate", "StartDate", "Date"))
         ),
         cycle_end_date=_to_str(_find_first(data, ("CurrentBillingEndDate", "BillingEndDate", "EndDate"))),
-        unit=(
-            _metric_unit(data, "Usage", ("CURRENTUSAGE",))
-            or _to_str(_find_first(data, ("UsageUnit", "Unit")))
-        ),
+        unit=current_usage_unit,
         raw=raw,
     )
 
@@ -564,6 +570,20 @@ def _usage_field_presence(usage: UsageSummary) -> dict[str, bool]:
         "cycle_end_date": usage.cycle_end_date is not None,
         "unit": usage.unit is not None,
     }
+
+
+def _smart_usage_kwh(value: float | None, unit: str | None) -> float | None:
+    if value is None:
+        return None
+    if unit and unit.strip().lower() == "kwh":
+        return value / 1000
+    return value
+
+
+def _smart_cost_rm(value: float | None) -> float | None:
+    if value is None:
+        return None
+    return value / 100
 
 
 def _metric_value(data: Any, section: str, keys: Iterable[str]) -> float | None:
