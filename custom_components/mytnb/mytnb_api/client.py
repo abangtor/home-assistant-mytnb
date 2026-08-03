@@ -547,14 +547,16 @@ def _usage_summary_from_raw(account_number: str, raw: dict[str, Any]) -> UsageSu
     data = _usage_data(raw)
     current_usage_kwh = _metric_value(data, "Usage", ("CURRENTUSAGE",))
     if current_usage_kwh is None:
-        current_usage_kwh = _to_float(_find_first(data, ("CurrentUsageKWH", "UsageTotal", "ElectricUsage", "Usage")))
+        current_usage_kwh = _to_float(
+            _find_current_value(data, ("CurrentUsageKWH", "CurrentUsage", "ElectricUsage"))
+        )
     current_usage_unit = (
         _metric_unit(data, "Usage", ("CURRENTUSAGE",))
         or _to_str(_find_first(data, ("UsageUnit", "Unit")))
     )
     current_cost = _metric_value(data, "Cost", ("CURRENTCOST",))
     if current_cost is None:
-        current_cost = _to_float(_find_first(data, ("CurrentCost", "AmountTotal", "ElectricCost", "Amount")))
+        current_cost = _to_float(_find_current_value(data, ("CurrentCost", "ElectricCost")))
     projected_cost = _metric_value(data, "Cost", ("PROJECTEDCOST",))
     return UsageSummary(
         account_number=account_number,
@@ -679,6 +681,21 @@ def _metric_value(data: Any, section: str, keys: Iterable[str]) -> float | None:
 def _metric_unit(data: Any, section: str, keys: Iterable[str]) -> str | None:
     metric = _find_metric(data, section, keys)
     return _to_str(_find_first(metric, ("ValueUnit", "valueUnit", "Unit", "unit")) if metric else None)
+
+
+def _find_current_value(data: Any, keys: Iterable[str]) -> Any:
+    if not isinstance(data, dict):
+        return None
+    for key in keys:
+        if key in data:
+            return data[key]
+    for container_key in ("Current", "current", "CurrentCycle", "currentCycle", "CurrentBill", "currentBill"):
+        container = data.get(container_key)
+        if isinstance(container, dict):
+            for key in keys:
+                if key in container:
+                    return container[key]
+    return None
 
 
 def _find_metric(data: Any, section: str, keys: Iterable[str]) -> dict[str, Any] | None:

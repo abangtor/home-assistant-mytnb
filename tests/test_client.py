@@ -500,6 +500,44 @@ def test_smart_usage_prefers_regular_current_kwh_when_available():
     assert usage.projected_cost == 227.45
 
 
+def test_usage_does_not_treat_historical_month_totals_as_current_values():
+    class Client(MyTNBClient):
+        def __init__(self):
+            super().__init__(username="user@example.test", password="secret")
+            self.user = {"UserID": "user-id"}
+
+        def post_v7_service(self, service_name, request):
+            assert service_name == "GetAccountUsage"
+            return {
+                "data": {
+                    "ByMonth": {
+                        "Months": [
+                            {
+                                "UsageTotal": "682",
+                                "AmountTotal": "249.80",
+                                "UsageUnit": "kWh",
+                                "BillingStartDate": "20260103",
+                                "BillingEndDate": "20260202",
+                            },
+                            {
+                                "UsageTotal": "527",
+                                "AmountTotal": "181.65",
+                                "UsageUnit": "kWh",
+                                "BillingStartDate": "20260603",
+                                "BillingEndDate": "20260702",
+                            },
+                        ]
+                    }
+                }
+            }
+
+    usage = Client().get_usage("123456789012")
+
+    assert usage.current_usage_kwh is None
+    assert usage.current_cost is None
+    assert usage.projected_cost is None
+
+
 def test_get_summaries_reuses_returned_accounts():
     class Client(MyTNBClient):
         def __init__(self):
