@@ -144,3 +144,8 @@ tokens, API keys, recovered constants, or device identifiers in issues or logs.
 
 See [Marketplace compatibility](docs/MARKETPLACE.md) for store migration,
 update behavior, and publishing references.
+
+## License
+
+Original project code: [MIT](LICENSE). Third-party branding and materials
+remain the property of their respective owners.

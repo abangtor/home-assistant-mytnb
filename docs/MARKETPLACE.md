@@ -18,8 +18,9 @@ Publishing references:
 - [Validation](https://contributors.home-assistant.io/marketplace/reference/validation/)
 
 
-### Default-catalog publication blocker
+### License and catalog status
 
-No license is declared yet. The HACS catalog validator rejects this repository
-until the owner chooses a license. This does not prevent URL-based custom
-repository installation in Marketplace. No license grant is implied by this migration.
+The original project code is licensed under the [MIT License](../LICENSE).
+Third-party names, logos, and other third-party materials retain their
+respective ownership and rights. Passing validation does not mean this
+repository has been accepted into the default catalog.
