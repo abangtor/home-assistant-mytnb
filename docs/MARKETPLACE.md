@@ -17,3 +17,9 @@ Publishing references:
 - [Metadata](https://contributors.home-assistant.io/marketplace/reference/hacs-json/)
 - [Validation](https://contributors.home-assistant.io/marketplace/reference/validation/)
 
+
+### Default-catalog publication blocker
+
+No license is declared yet. The HACS catalog validator rejects this repository
+until the owner chooses a license. This does not prevent URL-based custom
+repository installation in Marketplace. No license grant is implied by this migration.
