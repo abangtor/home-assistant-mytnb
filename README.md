@@ -3,7 +3,7 @@
 Read-only Home Assistant custom integration for Malaysia myTNB electricity
 accounts.
 
-This repository is prepared for HACS and exposes linked TNB accounts as sensors
+This repository is packaged for Marketplace and exposes linked TNB accounts as sensors
 for current usage, bill-so-far, projected cost, billing cycle dates, and latest
 bill information.
 
@@ -41,20 +41,26 @@ published as Home Assistant entity attributes.
 Data is refreshed by a Home Assistant `DataUpdateCoordinator`, so all account
 sensors update together on the configured interval.
 
+<!-- ha-marketplace:exclude-start -->
 ## Installation
 
-### HACS Development Install
+On **Home Assistant 2026.11+**, use **Settings → Marketplace**; it is built in.
+On **2026.10 or older**, use HACS instead (subject to this integration's minimum HA version). Do not install HACS on HA 2026.11+.
 
-1. Add this repository as a custom HACS integration repository.
-2. Install `myTNB`.
-3. Restart Home Assistant.
-4. Add the integration from **Settings -> Devices & services -> Add Integration -> myTNB**.
+### Marketplace development install
+
+1. Open **Settings → Marketplace → menu → Custom repositories**.
+2. Add `https://github.com/abangtor/home-assistant-mytnb` as **Integration**.
+3. Install `myTNB`.
+4. Restart if requested (required for updates).
+5. Add the integration from **Settings -> Devices & services -> Add Integration -> myTNB**.
 
 ### Manual Install
 
 Copy `custom_components/mytnb` into your Home Assistant
 `config/custom_components/` directory and restart Home Assistant.
 
+<!-- ha-marketplace:exclude-end -->
 ## Configuration
 
 The config flow asks for:
@@ -133,3 +139,8 @@ appointment changes.
 
 Do not publish account numbers, raw live payloads, bill values, passwords,
 tokens, API keys, recovered constants, or device identifiers in issues or logs.
+
+## Marketplace and legacy HACS
+
+See [Marketplace compatibility](docs/MARKETPLACE.md) for store migration,
+update behavior, and publishing references.
